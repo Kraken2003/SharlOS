@@ -1,8 +1,12 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const audioDir = path.join(__dirname, '../public/audio');
-const outputPath = path.join(__dirname, '../src/songManifest.ts');
+const outputPath = path.join(__dirname, '../src/utils/songManifest.ts');
 
 function generateSongManifest() {
   try {
@@ -23,14 +27,14 @@ function generateSongManifest() {
       for (const ext of imageExtensions) {
         const imageFile = baseName + ext;
         if (files.includes(imageFile)) {
-          imageSrc = `audio/${imageFile}`;
+          imageSrc = `/audio/${imageFile}`;
           break;
         }
       }
       
       return {
         name: baseName,
-        audioSrc: `audio/${audioFile}`,
+        audioSrc: `/audio/${audioFile}`,
         imageSrc: imageSrc
       };
     });

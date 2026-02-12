@@ -3,7 +3,7 @@ echo "🎵 Husky pre-commit: Generating song manifest..."
 npm run generate-songs
 
 echo "📝 Husky pre-commit: Adding updated manifest to git..."
-git add src/songManifest.ts
+git add src/utils/songManifest.ts
 
 echo "✅ Husky pre-commit: All checks passed!"
 

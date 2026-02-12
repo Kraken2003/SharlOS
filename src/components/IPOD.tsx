@@ -1,40 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { SongManifest, songs as manifestSongs } from '@/utils/songManifest';
+import { cn } from "@/lib/utils";
+import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { SkipBack, SkipForward, Play, Pause, Music } from "lucide-react";
 
-interface Song {
-  name: string;
-  audioSrc: string;
-  imageSrc: string;
-}
-
-export default function IPOD() {
-  const [songs, setSongs] = useState<Song[]>([]);
+export default function IPOD({ className }: { className?: string }) {
+  const [songs] = useState<SongManifest[]>(manifestSongs);
   const [currentSongIndex, setCurrentSongIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
   const audioRef = useRef<HTMLAudioElement>(null);
-
-  // Load songs from manifest (works reliably in both dev and production)
-  useEffect(() => {
-    const loadSongs = async () => {
-      try {
-        const { songs: manifestSongs } = await import('../songManifest');
-        const processedSongs = manifestSongs.map(song => ({
-            ...song,
-            audioSrc: `${import.meta.env.BASE_URL}${song.audioSrc}`,
-            imageSrc: song.imageSrc ? `${import.meta.env.BASE_URL}${song.imageSrc}` : ''
-        }));
-        setSongs(processedSongs);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error loading songs:', error);
-        setIsLoading(false);
-      }
-    };
-
-    loadSongs();
-  }, []);
 
   // Audio event handlers
   useEffect(() => {
@@ -44,7 +22,6 @@ export default function IPOD() {
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handleLoadedMetadata = () => setDuration(audio.duration);
     const handleEnded = () => {
-      // Auto-play next song
       setCurrentSongIndex((prev) => (prev + 1) % songs.length);
     };
 
@@ -59,7 +36,6 @@ export default function IPOD() {
     };
   }, [songs.length]);
 
-  // Update audio source when song changes
   useEffect(() => {
     if (songs.length > 0 && audioRef.current) {
       audioRef.current.src = songs[currentSongIndex].audioSrc;
@@ -70,10 +46,8 @@ export default function IPOD() {
     }
   }, [currentSongIndex, songs, isPlaying]);
 
-
   const togglePlay = () => {
     if (!audioRef.current) return;
-
     if (isPlaying) {
       audioRef.current.pause();
     } else {
@@ -90,8 +64,8 @@ export default function IPOD() {
     setCurrentSongIndex((prev) => (prev - 1 + songs.length) % songs.length);
   };
 
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newTime = parseFloat(e.target.value);
+  const handleSeek = (value: number[]) => {
+    const newTime = value[0];
     setCurrentTime(newTime);
     if (audioRef.current) {
       audioRef.current.currentTime = newTime;
@@ -106,53 +80,50 @@ export default function IPOD() {
 
   const currentSong = songs[currentSongIndex];
 
-  if (isLoading) {
-    return (
-      <div className="border border-yellow-400/30 bg-black/80 backdrop-blur-sm p-6">
-        <div className="text-yellow-400 text-center">Loading IPOD...</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="border border-yellow-400/30 bg-black/80 backdrop-blur-sm p-6">
-      <h2 className="text-xl text-red-400 mb-6">IPOD.EXE</h2>
+    <div className={cn("bg-background/80 backdrop-blur-sm flex flex-col", className)}>
+      {/* Header */}
+      <div className="p-6 border-b border-primary/10 bg-primary/5 flex-shrink-0">
+        <h2 className="text-xl text-primary flex items-center gap-2 font-bold">
+          <Music className="w-5 h-5" />
+          IPOD.WAV
+        </h2>
+        <p className="text-muted-foreground text-sm mt-1">Neural audio subsystem — streaming from local cache</p>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr] flex-1 h-full overflow-hidden">
         {/* Current Song Display */}
-        <div className="space-y-4">
-          <div className="text-center">
-            <div className="w-32 h-32 mx-auto mb-4 border-2 border-yellow-400/30 bg-black/50 flex items-center justify-center">
-              {currentSong ? (
+        <div className="p-8 flex flex-col items-center justify-center border-r border-primary/10 h-full overflow-y-auto">
+          <div className="w-64 h-64 mb-6 border-2 border-primary/20 overflow-hidden bg-muted/20 flex items-center justify-center relative group flex-shrink-0 shadow-2xl shadow-primary/10">
+            {currentSong ? (
+              <>
                 <img
                   src={currentSong.imageSrc}
                   alt={currentSong.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    // Fallback to default image if preview doesn't exist
-                    (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJDMTMuMSAyIDE0IDIuOSAxNCA0VjE2QzE0IDE3LjEgMTMuMSAxOCA5IDE4QzQuOSAxOCA0IDE3LjEgNCAxNlY0QzQgMi45IDQuOSAyIDYgMkg5QzEwLjEgMiAxMSAyLjkgMTEgNFYxNkMxMSAxNy4xIDEwLjEgMTggOSA5QzEwLjEgMTggMTEgMTcuMSAxMSAxNlY0QzExIDIuOSAxMS45IDIgMTIgMloiIGZpbGw9IiNmZmZmMDAiLz4KPHBhdGggZD0iTTkgNkgxNVY4SDlaIiBmaWxsPSIjZmZmZjAwIi8+Cjwvc3ZnPgo=';
-                  }}
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  onError={() => {}}
                 />
-              ) : (
-                <div className="text-yellow-400/50 text-4xl">♪</div>
-              )}
-            </div>
-            <h3 className="text-yellow-400 text-lg font-bold">
-              {currentSong?.name || 'No Song Selected'}
-            </h3>
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+              </>
+            ) : (
+              <Music className="w-16 h-16 text-muted-foreground/50" />
+            )}
           </div>
+          
+          <h3 className="text-primary text-xl font-bold truncate max-w-full px-4 mb-6 text-center">
+            {currentSong?.name || 'No Song Selected'}
+          </h3>
 
           {/* Progress Bar */}
-          <div className="space-y-2">
-            <input
-              type="range"
-              min="0"
+          <div className="w-full max-w-sm space-y-2 mb-6">
+            <Slider
+              value={[currentTime]}
               max={duration || 100}
-              value={currentTime}
-              onChange={handleSeek}
-              className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+              step={1}
+              onValueChange={handleSeek}
+              className="w-full"
             />
-            <div className="flex justify-between text-xs text-yellow-400/60">
+            <div className="flex justify-between text-xs text-muted-foreground font-mono">
               <span>{formatTime(currentTime)}</span>
               <span>{formatTime(duration)}</span>
             </div>
@@ -160,93 +131,75 @@ export default function IPOD() {
 
           {/* Controls */}
           <div className="flex justify-center items-center gap-4">
-            <button
+            <Button
               onClick={prevSong}
-              className="bg-yellow-400/20 border border-yellow-400/50 p-3 text-yellow-400 hover:bg-yellow-400/30 transition-all rounded"
+              variant="outline"
+              size="icon"
+              className="w-10 h-10 border-primary/30 hover:bg-primary/10"
             >
-              ⏮
-            </button>
-            <button
+              <SkipBack className="w-4 h-4" />
+            </Button>
+            <Button
               onClick={togglePlay}
-              className="bg-yellow-400/20 border border-yellow-400/50 p-4 text-yellow-400 hover:bg-yellow-400/30 transition-all rounded text-xl"
+              size="icon"
+              className="w-14 h-14 bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/25 scale-100 hover:scale-105 transition-transform"
             >
-              {isPlaying ? '⏸' : '▶'}
-            </button>
-            <button
+              {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-1" />}
+            </Button>
+            <Button
               onClick={nextSong}
-              className="bg-yellow-400/20 border border-yellow-400/50 p-3 text-yellow-400 hover:bg-yellow-400/30 transition-all rounded"
+              variant="outline"
+              size="icon"
+              className="w-10 h-10 border-primary/30 hover:bg-primary/10"
             >
-              ⏭
-            </button>
+              <SkipForward className="w-4 h-4" />
+            </Button>
           </div>
-
         </div>
 
         {/* Playlist */}
-        <div>
-          <h3 className="text-yellow-400 mb-4 text-sm">PLAYLIST</h3>
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {songs.map((song, index) => (
-              <button
-                key={index}
-                onClick={() => setCurrentSongIndex(index)}
-                className={`w-full text-left p-3 border transition-all text-xs ${
-                  index === currentSongIndex
-                    ? 'bg-yellow-400/20 border-yellow-400 text-yellow-400'
-                    : 'bg-black/50 border-yellow-400/30 text-yellow-400/70 hover:bg-yellow-400/10 hover:border-yellow-400/50'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 flex-shrink-0 border border-yellow-400/30 bg-black/50 flex items-center justify-center">
-                    <img
-                      src={song.imageSrc}
-                      alt=""
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJDMTMuMSAyIDE0IDIuOSAxNCA0VjE2QzE0IDE3LjEgMTMuMSAxOCA5IDE4QzQuOSAxOCA0IDE3LjEgNCAxNlY0QzQgMi45IDQuOSAyIDYgMkg5QzEwLjEgMiAxMSAyLjkgMTEgNFYxNkMxMSAxNy4xIDEwLjEgMTggOSA5QzEwLjEgMTggMTEgMTcuMSAxMSAxNlY0QzExIDIuOSAxMS45IDIgMTIgMloiIGZpbGw9IiNmZmZmMDAiLz4KPHBhdGggZD0iTTkgNkgxNVY4SDlaIiBmaWxsPSIjZmZmZjAwIi8+Cjwvc3ZnPgo=';
-                      }}
-                    />
+        <div className="flex flex-col min-h-0 h-full border-l border-primary/10 bg-black/20">
+          <div className="p-4 border-b border-primary/10 flex-shrink-0 bg-primary/5">
+            <h3 className="text-xs font-semibold text-muted-foreground font-mono tracking-wider uppercase flex items-center gap-2">
+                <Music className="w-3 h-3" /> Playlist_Queue
+            </h3>
+          </div>
+          <ScrollArea className="flex-1 h-full">
+            <div className="p-2 space-y-1">
+              {songs.map((song, index) => (
+                <button
+                  key={index}
+                  onClick={() => setCurrentSongIndex(index)}
+                  className={cn(
+                    "w-full text-left px-3 py-3 transition-all text-sm flex items-center gap-3 group rounded-md border border-transparent",
+                    index === currentSongIndex
+                      ? 'bg-primary/10 text-primary font-medium border-primary/20 shadow-sm'
+                      : 'text-muted-foreground hover:bg-white/5 hover:text-foreground hover:border-white/10'
+                  )}
+                >
+                  <div className="w-10 h-10 rounded overflow-hidden flex-shrink-0 bg-muted border border-white/10 relative">
+                      <img src={song.imageSrc} className="w-full h-full object-cover" alt="" />
+                      {index === currentSongIndex && isPlaying && (
+                         <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                             <div className="w-1.5 h-1.5 bg-primary rounded-full animate-ping" />
+                         </div>
+                      )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="truncate">{song.name}</div>
-                    {index === currentSongIndex && isPlaying && (
-                      <div className="text-cyan-400 text-xs animate-pulse">NOW PLAYING</div>
-                    )}
+                     <div className="truncate font-medium">{song.name}</div>
+                     <div className="truncate text-xs text-muted-foreground/70">Unknown Artist</div>
                   </div>
-                </div>
-              </button>
-            ))}
-          </div>
+                  {index === currentSongIndex && (
+                     <div className="w-1 h-8 bg-primary/50 rounded-full" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
         </div>
       </div>
 
-      {/* Hidden Audio Element */}
       <audio ref={audioRef} preload="metadata" />
-
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          .slider::-webkit-slider-thumb {
-            appearance: none;
-            height: 12px;
-            width: 12px;
-            border-radius: 50%;
-            background: #ffff00;
-            cursor: pointer;
-            box-shadow: 0 0 10px rgba(255, 255, 0, 0.5);
-          }
-
-          .slider::-moz-range-thumb {
-            height: 12px;
-            width: 12px;
-            border-radius: 50%;
-            background: #ffff00;
-            cursor: pointer;
-            border: none;
-            box-shadow: 0 0 10px rgba(255, 255, 0, 0.5);
-          }
-        `
-      }} />
     </div>
   );
 }
-
